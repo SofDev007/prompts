@@ -103,6 +103,38 @@ test('autocompleteMultiselect delete and highlight', (t) => {
   t.equal(prompt.cursor, 0, 'highlights the first match when the choice is filtered out');
 });
 
+test('autocompleteMultiselect min', (t) => {
+  t.plan(3);
+
+  const error = 'You must select a minimum of 1 choices.';
+  const { written, events, press, frame } = setup({ min: 1 });
+  const count = written.length;
+  press('return');
+  const shown = written.slice(count).some((str) => strip(str).includes(error));
+  t.ok(shown && !events.length, 'shows an error instead of submitting');
+  press('space', ' ');
+  t.notOk(frame().includes(error), 'error is cleared on the next render');
+  press('return');
+  t.same(events, ['state', 'submit'], 'submits once enough choices are selected');
+});
+
+test('autocompleteMultiselect keys act on the filtered choices', (t) => {
+  t.plan(4);
+
+  const { press, type, selected } = setup();
+  type('ch');
+  press('right');
+  t.equal(selected(), 'Cherry', 'right selects the highlighted match');
+  press('left');
+  t.equal(selected(), '', 'left deselects the highlighted match');
+  press('space', ' ');
+  t.equal(selected(), 'Cherry', 'space selects the highlighted match');
+  press('backspace');
+  press('backspace');
+  press('space', ' ');
+  t.equal(selected(), '', 'space deselects the match once the filter is cleared');
+});
+
 test('autocompleteMultiselect instructions and warning', (t) => {
   t.plan(5);
 
