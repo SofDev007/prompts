@@ -145,3 +145,33 @@ test('number validation', async (t) => {
       t.end();
     });
   }));
+
+test('number submit with an empty value and no initial', async (t) => {
+  const { prompt, events } = setup();
+  await prompt.submit();
+  t.same([events.slice(-1), prompt.aborted, prompt.placeholder], [[['submit', '']], false, true], 'submits an empty string');
+  t.end();
+});
+
+test('number abort on ctrl+d', (t) => {
+  const { prompt, events, press } = setup({ initial: 3 }, '8');
+  press('d', true);
+  t.same([events.slice(-1), prompt.done, prompt.aborted], [[['abort', 8]], true, true], 'aborts with the typed value');
+  t.end();
+});
+
+test('number render style and float input', (t) => {
+  t.plan(5);
+  const password = setup({ style: 'password' }, '123').prompt;
+  t.same([password.value, strip(password.rendered)], [123, '***'], 'render style transforms only the output');
+  const invisible = setup({ style: 'invisible', initial: 4 }).prompt;
+  t.equal(strip(invisible.rendered), '', 'render style also applies to the placeholder');
+  const { prompt, type } = setup({ float: true }, '.');
+  t.equal(prompt.value, '', 'a leading decimal point keeps the value empty');
+  type('5');
+  t.equal(prompt.value, 0.5, 'a digit after a leading decimal point parses as a float');
+  const steps = setup({ min: 2, increment: 3 });
+  steps.press('down');
+  steps.press('up');
+  t.equal(steps.prompt.value, 5, 'arrow keys step by the increment from min');
+});
