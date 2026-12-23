@@ -47,6 +47,29 @@ test('date defaults and setter', (t) => {
   t.ok(bare.value.getTime() >= before && bare.value.getTime() <= Date.now(), 'defaults to the current date');
 });
 
+test('date edge cases', async (t) => {
+  t.plan(8);
+  const initial = new Date(2020, 0, 2, 15, 4, 5, 6);
+  const { prompt, press, rendered } = setup({ initial });
+  t.equal(prompt.value, initial, 'value is the initial date object');
+  press('up');
+  t.equal(initial.getFullYear(), 2021, 'changes update the initial date in place');
+  prompt.date = new Date(1999, 11, 31);
+  prompt.render();
+  t.equal(rendered(), `${PREFIX}1999-12-31`, 'parts render the date set through the setter');
+
+  const text = setup({ mask: 'now Z' });
+  t.equal(text.prompt.cursor, -1, 'a mask without date parts selects nothing');
+  t.same(text.prompt.parts, ['now Z'], 'unmatched characters stay as literal text');
+  t.equal(text.rendered(), `${PREFIX}now Z`, 'renders the literal text');
+  await text.prompt.submit();
+  t.same(text.events.pop(), ['submit', new Date(2020, 0, 2, 15, 4, 5, 6)], 'submits the unchanged date');
+
+  const exited = setup();
+  exited.prompt.exit();
+  t.same(exited.events.slice(-1), [['abort', exited.prompt.value]], 'exit aborts the prompt');
+});
+
 test('date masks and locales', (t) => {
   // [label, mask, expected text]
   const cases = [
