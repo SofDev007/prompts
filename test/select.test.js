@@ -90,6 +90,42 @@ test('select descriptions and pagination', (t) => {
   t.equal(setup({ choices: 'abcdefghijk'.split('') }).rows().length, 10, 'shows 10 choices by default');
 });
 
+test('select edge cases', (t) => {
+  t.plan(8);
+
+  t.throws(() => new SelectPrompt(), TypeError, 'choices are required');
+  t.throws(() => setup({ initial: 5 }), TypeError, 'out of range initial has no selection to render');
+  const bare = { description: 'D' };
+  t.same(setup({ choices: [bare] }).prompt.choices.map((v) => [v.title, v.value]), [[bare, 0]],
+    'title falls back to the choice itself');
+
+  const disabled = setup({ choices: [{ title: 'A', description: 'D', disabled: true }, 'B'] }).rows();
+  t.equal(disabled[0].trimEnd(), row('A', true), 'description is hidden on a disabled choice');
+
+  const wasEnabled = color.enabled;
+  color.enabled = false;
+  try {
+    // prefix (pointer, space, arrow column) + title + ' - short'
+    const width = figures.pointer.length + 2 + 'A'.length + ' - short'.length;
+    const { prompt, rows } = setup({ choices: [{ title: 'A', description: 'short' }, 'B'] });
+    prompt.out.columns = width + 1;
+    prompt.render();
+    t.equal(rows()[0].trimEnd(), `${row('A', true)} - short`, 'description fitting the width is inline');
+    prompt.out.columns = width;
+    prompt.render();
+    t.same(rows().slice(0, 2).map((line) => line.trimEnd()), [row('A', true), '    short'],
+      'description reaching the width wraps below the title');
+  } finally {
+    color.enabled = wasEnabled;
+  }
+
+  const { prompt, events, press, frame } = setup({ initial: 2 });
+  press('g', undefined, true);
+  const state = ['state', { value: 0, aborted: false, exited: false }];
+  t.same(events, [state, state], 'reset emits the state twice');
+  t.ok(frame().includes(row('A', true)) && !prompt.done, 'reset renders the first choice and keeps the prompt open');
+});
+
 test('select choice styles', (t) => {
   t.plan(4);
 
