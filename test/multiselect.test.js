@@ -38,6 +38,63 @@ test('multiselect choices', (t) => {
   t.same(setup({ overrideRender: true }).written, [], 'overrideRender skips the first render');
 });
 
+test('multiselect defaults and choice properties', (t) => {
+  t.plan(8);
+
+  const { prompt, written, frame } = setup({ hint: 'Some hint' });
+  t.equal(written[0], cursor.hide, 'cursor is hidden on first render');
+  t.equal(prompt.cursor, 0, 'cursor starts at the first choice');
+  t.equal(prompt.optionsPerPage, 10, 'shows ten options per page by default');
+  t.equal(prompt.warn, '- This option is disabled -', 'default warning');
+  t.equal(frame().split('\n')[0], `? Pick ${figures.pointerSmall} Some hint `, 'renders message and hint');
+
+  const choice = { title: 'A', value: 'a', description: 'First', selected: true, disabled: true };
+  t.same(setup({ choices: [choice] }).prompt.value, [choice], 'keeps every choice property');
+  t.same(setup({ choices: [null], overrideRender: true }).prompt.value,
+    [{ title: null, description: null, value: null, selected: null, disabled: null }], 'null choice stays null');
+  t.ok(setup({ choices: choices('', 'A'), warn: 'Nope' }).frame().includes('Nope'), 'custom warning');
+});
+
+test('multiselect renders selected and disabled rows', (t) => {
+  t.plan(1);
+
+  const { frame } = setup({ choices: choices('B', 'AC'), cursor: 1 });
+  t.same(frame().split('\n').slice(1), [row('A'), row('B', true), row('C')], 'rows show the selection state');
+});
+
+test('multiselect other keys', (t) => {
+  t.plan(6);
+
+  const { prompt, written, events, press } = setup({ choices: choices('B'), cursor: 2 });
+  press('j');
+  t.equal(prompt.cursor, 0, 'j moves down');
+  press('k');
+  t.equal(prompt.cursor, 2, 'k moves up');
+  press('g', undefined, true);
+  t.equal(prompt.cursor, 0, 'ctrl+g resets the cursor');
+  t.same(events, [['state', { value: prompt.value, aborted: false, exited: false }]], 'reset emits the state');
+  t.equal(prompt.selected().map((v) => v.title).join(''), 'B', 'reset keeps the selection');
+  press('home');
+  t.equal(written.pop(), beep, 'unsupported action rings the bell');
+});
+
+test('multiselect submit without min', (t) => {
+  t.plan(2);
+
+  const { events, press, frame } = setup();
+  press('return');
+  t.same(events.map(([name]) => name), ['state', 'submit'], 'submits with nothing selected');
+  t.equal(frame(), `${figures.tick} Pick ${figures.pointerSmall} `, 'renders an empty answer');
+});
+
+test('multiselect onRender', (t) => {
+  t.plan(1);
+
+  let calls = 0;
+  setup({ onRender() { calls++; } });
+  t.equal(calls, 1, 'calls onRender on each render');
+});
+
 test('multiselect cursor keys', (t) => {
   // [key name, ctrl, initial cursor, expected cursor]
   const cases = [
